@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>♬ → FLAC | S.O.U. Audio Lab</title>
+<style>
+  :root{
+    --bg:#10141c;
+    --surface:#1a212b;
+    --surface2:#212a36;
+    --line:#2a3341;
+    --text:#e8edf2;
+    --muted:#8b95a5;
+    --signal:#4ade9c;
+    --signal-dim:#255c46;
+    --amber:#f2b84b;
+    --danger:#f2555a;
+    --mono: ui-monospace, "Roboto Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic", sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);}
+  body{
+    min-height:100vh;
+    padding:18px 14px 40px;
+    display:flex;
+    justify-content:center;
+  }
+  /* スマホファースト固定: 460pxを基準にPC/タブレットでもこの幅で中央表示 */
+  .device{ width:100%; max-width:460px; }
+
+  header.nameplate{
+    position:relative;
+    padding:16px 40px 14px;
+    background:linear-gradient(180deg,#1c2530,#161c25);
+    border:1px solid var(--line);
+    border-radius:10px 10px 0 0;
+  }
+  header.nameplate::after{
+    content:"";
+    position:absolute; left:16px; right:16px; bottom:-1px; height:1px;
+    background:linear-gradient(90deg, transparent, var(--signal-dim), transparent);
+  }
+  .brand-block{ display:flex; flex-direction:column; align-items:center; text-align:center; gap:3px; }
+  .brand{
+    font-family:var(--mono);
+    font-weight:700;
+    letter-spacing:0.02em;
+    font-size:clamp(30px, 9.5vw, 40px);
+    line-height:1.05;
+    color:var(--text);
+  }
+  .proj-name{
+    font-size:12.5px;
+    color:var(--muted);
+    letter-spacing:0.04em;
+    font-weight:600;
+  }
+  .rec-dot{ position:absolute; top:20px; right:16px; width:9px;height:9px;border-radius:50%; background:var(--signal); box-shadow:0 0 8px var(--signal); flex:none; }
+
+  .tagline-bar{
+    background:#0e1219;
+    border-left:1px solid var(--line);
+    border-right:1px solid var(--line);
+    padding:9px 16px;
+    font-size:12px;
+    color:var(--muted);
+    line-height:1.6;
+    text-align:center;
+  }
+  .tagline-bar b{ color:var(--text); font-weight:600; }
+
+  .head-progress{
+    position:relative;
+    height:24px;
+    background:#0e1219;
+    border-left:1px solid var(--line);
+    border-right:1px solid var(--line);
+    overflow:hidden;
+  }
+  .head-progress-fill{
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg, var(--signal-dim), var(--signal));
+    transition:width .25s ease;
+  }
+  .head-progress-label{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono); font-size:11px; font-weight:700;
+    color:#eafff5; letter-spacing:0.03em;
+    text-shadow:0 1px 3px rgba(0,0,0,0.7);
+  }
+
+  .panel{ background:var(--surface); border:1px solid var(--line); border-top:none; border-radius:0 0 10px 10px; padding:16px; }
+
+  .save-banner{
+    display:flex;
+    gap:10px;
+    align-items:flex-start;
+    background:#182a24;
+    border:1px solid var(--signal-dim);
+    border-radius:8px;
+    padding:11px 12px;
+    margin-bottom:16px;
+    font-size:12px;
+    line-height:1.6;
+    color:#bfe9d7;
+  }
+  .save-banner .x{
+    flex:none; background:none; border:none; color:#7fb59f; font-size:16px; cursor:pointer; padding:0 2px; line-height:1;
+  }
+
+  .intake{ display:flex; flex-direction:column; gap:10px; margin-bottom:18px; }
+  .intake-row{ display:flex; gap:8px; }
+  .btn{
+    appearance:none; border:1px solid var(--line); background:var(--surface2); color:var(--text);
+    font-family:var(--sans); font-size:14px; font-weight:600; padding:13px 14px; border-radius:8px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .btn:active{ transform: translateY(1px); }
+  .btn.primary{ background:var(--signal); color:#0b1410; border-color:var(--signal); }
+  .btn.ghost{ background:transparent; }
+  .btn.small{ min-height:38px; padding:8px 12px; font-size:13px; }
+  .btn:disabled{ opacity:0.4; cursor:not-allowed; }
+  .btn.danger-outline{ border-color:var(--danger); color:var(--danger); background:transparent; }
+
+  input[type="text"]{
+    flex:1; background:#0e1219; border:1px solid var(--line); color:var(--text); border-radius:8px;
+    padding:0 12px; font-size:14px; min-height:48px; font-family:var(--mono);
+  }
+  input[type="text"]::placeholder{ color:#54606f; }
+  input[type="file"]{ display:none; }
+
+  .hint{ font-size:11.5px; color:var(--muted); line-height:1.5; padding:0 2px; }
+
+  .empty{ text-align:center; padding:36px 12px; color:var(--muted); font-size:13px; border:1px dashed var(--line); border-radius:8px; }
+
+  .cards{ display:flex; flex-direction:column; gap:12px; }
+  .card{ background:var(--surface2); border:1px solid var(--line); border-radius:9px; padding:13px 14px; position:relative; overflow:hidden; }
+  .card.status-ok{ border-color: var(--signal-dim); }
+  .card.status-bad{ border-color: #4a2b2c; }
+  .card-top{ display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px; }
+  .fname{ font-size:13.5px; font-weight:600; word-break:break-all; line-height:1.4; }
+  .badge{ flex:none; font-family:var(--mono); font-size:10.5px; padding:3px 7px; border-radius:20px; white-space:nowrap; letter-spacing:0.02em; }
+  .badge.checking{ background:#2a2f1f; color:var(--amber); }
+  .badge.ok{ background:#152922; color:var(--signal); }
+  .badge.bad{ background:#2b1d1e; color:var(--danger); }
+  .badge.encoding{ background:#1c2433; color:#7fb3ff; }
+
+  .meta{ display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; font-family:var(--mono); font-size:11.5px; color:var(--muted); margin-bottom:10px; }
+  .meta b{ color:var(--text); font-weight:600; }
+
+  .progress-track{ height:5px; background:#0e1219; border-radius:3px; overflow:hidden; margin-bottom:10px; }
+  .progress-fill{ height:100%; width:0%; background:var(--signal); transition:width .2s; }
+
+  .err-msg{ font-size:12px; color:#e8949a; background:#241618; border-radius:6px; padding:8px 10px; margin-bottom:10px; line-height:1.5; }
+  .warn-msg{ font-size:12px; color:var(--amber); background:#2a2412; border-radius:6px; padding:8px 10px; margin-bottom:10px; line-height:1.5; }
+
+  .card-actions{ display:flex; gap:8px; }
+  .card-actions .btn{ flex:1; }
+
+  .del-timer{ margin-top:10px; display:flex; align-items:center; gap:8px; font-family:var(--mono); font-size:11px; color:var(--amber); }
+  .del-timer .bar{ flex:1; height:4px; background:#0e1219; border-radius:2px; overflow:hidden; }
+  .del-timer .bar i{ display:block; height:100%; background:var(--amber); width:100%; }
+  .removed-note{ font-size:12px; color:var(--muted); font-style:italic; }
+  .saveinfo{ margin-top:8px; font-size:11px; color:#7fb59f; line-height:1.6; }
+
+  .modal-backdrop{ position:fixed; inset:0; background:rgba(6,8,12,0.72); display:flex; align-items:flex-end; justify-content:center; z-index:50; }
+  .modal{ width:100%; max-width:460px; max-height:82vh; overflow-y:auto; background:var(--surface); border:1px solid var(--line); border-bottom:none; border-radius:14px 14px 0 0; padding:20px 18px 26px; }
+  .modal h3{ margin:0 0 8px; font-size:15px; }
+  .modal p{ margin:0 0 12px; font-size:13px; color:var(--muted); line-height:1.7; }
+  .modal ul{ margin:0 0 14px; padding-left:18px; font-size:12.5px; color:var(--muted); line-height:1.8; }
+  .modal ul li b{ color:var(--text); }
+  .modal-actions{ display:flex; gap:10px; }
+  .modal-actions .btn{ flex:1; }
+  .modal-close-row{ text-align:right; margin-top:4px; }
+
+  footer.site-footer{ margin-top:16px; text-align:center; }
+  .footer-links{ display:flex; justify-content:center; gap:18px; margin-bottom:10px; }
+  .footer-links a{ color:var(--muted); font-size:12px; text-decoration:underline; cursor:pointer; }
+  .footer-links a:active{ color:var(--signal); }
+  .engine-note{ font-size:10.5px; color:#54606f; line-height:1.7; padding:0 10px; }
+  .engine-note b{ color:#7b8697; }
+  .concept{ font-size:10px; color:#454f5c; margin-top:6px; letter-spacing:0.02em; }
+
+  @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <header class="nameplate">
+    <div class="brand-block">
+      <div class="proj-name">S.O.U. Audio Lab</div>
+      <div class="brand">♬ → FLAC</div>
+    </div>
+    <div class="rec-dot" id="recDot"></div>
+  </header>
+  <div class="tagline-bar"><b>全ての音をFLACに。</b></div>
+  <div class="head-progress" id="headProgress">
+    <div class="head-progress-fill" id="headProgressFill" style="width:0%"></div>
+    <span class="head-progress-label" id="headProgressLabel">0%</span>
+  </div>
+
+  <div class="panel">
+    <div class="save-banner" id="saveBanner">
+      <span>📱</span>
+      <span>iPhoneでは、ダウンロードしたFLACファイルは通常「<b>ファイル</b> ＞ このiPhone内 ＞ ダウンロード」に保存されます。Safariの設定で保存先を「毎回確認」にしている場合は、保存時に表示される画面で保存場所を選べます。<br><br>
+      <b>再生時の注意：</b>ダウンロード完了通知からそのままプレビュー再生しようとすると再生できない場合があります。その場合は「ファイル」アプリを開き、保存された.flacファイルを直接タップして再生してください。</span>
+      <button class="x" id="saveBannerClose" aria-label="閉じる">×</button>
+    </div>
+
+    <div class="intake">
+      <div class="intake-row" style="justify-content:center;">
+        <button class="btn primary" id="pickFileBtn">📂 ファイルを選ぶ</button>
+        <input type="file" id="fileInput" accept="audio/*" multiple>
+      </div>
+      <div class="intake-row">
+        <input type="text" id="urlInput" placeholder="音声ファイルのURLを貼り付け（自動でチェックされます）">
+      </div>
+      <div class="hint">ファイルを選ぶ、またはURLを貼り付けた時点で自動的に対応チェックと変換後サイズの確認が始まります。<br>
+      <b style="color:var(--text);">基本は上の「ファイルを選ぶ」推奨です。</b>URL取込みは相手サーバーの設定（CORS）次第のため、多くのサイトで「非対応」エラーになる可能性があります。<br>
+      <b style="color:var(--amber);">⚠ 長時間・大容量の音声は変換に時間がかかる場合があります。</b>変換中はこのページを閉じずにお待ちください。</div>
+    </div>
+
+    <div id="emptyState" class="empty">まだファイルがありません。<br>上のボタンから音声を取り込んでください。</div>
+    <div class="cards" id="cardList"></div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-links">
+      <a id="whyFlacLink">なぜFLACなのか？</a>
+      <a id="privacyLink">プライバシーポリシー</a>
+    </div>
+    <div class="engine-note">
+      変換エンジン: <b>S.O.U. Audio Lab 独自FLACエンコーダ</b>（ブラウザ内蔵・サーバー送信なし）<br>
+      すべての処理はこの端末上で完結します。
+    </div>
+    <div class="concept">Concept: 「世界で一番シンプルなFLAC変換サイト」</div>
+  </footer>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+/* ============================================================
+   FLACエンコーダ本体（16bit / mono〜8ch, 固定予測+LPC, パーティション分割Rice符号化）
+   ============================================================ */
+
+class BitWriter{
+  constructor(){ this.bytes=[]; this.cur=0; this.bitpos=0; }
+  writeBits(value,n){
+    for(let i=n-1;i>=0;i--){
+      const bit=(value>>>i)&1;
+      this.cur=(this.cur<<1)|bit;
+      this.bitpos++;
+      if(this.bitpos===8){ this.bytes.push(this.cur&0xFF); this.cur=0; this.bitpos=0; }
+    }
+  }
+  writeUnary(q){
+    for(let i=0;i<q;i++) this.writeBits(0,1);
+    this.writeBits(1,1);
+  }
+  align(){
+    if(this.bitpos>0){
+      this.cur = this.cur << (8-this.bitpos);
+      this.bytes.push(this.cur&0xFF);
+      this.cur=0; this.bitpos=0;
+    }
+  }
+  byteLen(){ return this.bytes.length; }
+}
+
+function crc8(bytes,start,end){
+  let crc=0;
+  for(let i=start;i<end;i++){
+    crc^=bytes[i];
+    for(let b=0;b<8;b++){ crc = (crc & 0x80) ? ((crc<<1)^0x07)&0xFF : (crc<<1)&0xFF; }
+  }
+  return crc;
+}
+function crc16(bytes,start,end){
+  let crc=0;
+  for(let i=start;i<end;i++){
+    crc ^= (bytes[i]<<8); crc &= 0xFFFF;
+    for(let b=0;b<8;b++){ crc = (crc & 0x8000) ? ((crc<<1)^0x8005)&0xFFFF : (crc<<1)&0xFFFF; }
+  }
+  return crc;
+}
+
+function utf8LikeNumber(n){
+  if(n<0x80) return [n];
+  if(n<0x800) return [0xC0|(n>>6), 0x80|(n&0x3F)];
+  if(n<0x10000) return [0xE0|(n>>12), 0x80|((n>>6)&0x3F), 0x80|(n&0x3F)];
+  if(n<0x200000) return [0xF0|(n>>18), 0x80|((n>>12)&0x3F), 0x80|((n>>6)&0x3F), 0x80|(n&0x3F)];
+  if(n<0x4000000) return [0xF8|(n>>24), 0x80|((n>>18)&0x3F), 0x80|((n>>12)&0x3F), 0x80|((n>>6)&0x3F), 0x80|(n&0x3F)];
+  return [0xFC|Math.floor(n/Math.pow(2,30)), 0x80|((n>>24)&0x3F), 0x80|((n>>18)&0x3F), 0x80|((n>>12)&0x3F), 0x80|((n>>6)&0x3F), 0x80|(n&0x3F)];
+}
+
+function bestRiceKRange(zz, offset, count){
+  if(count===0) return {k:0, bits:0};
+  let sum=0;
+  for(let i=0;i<count;i++) sum+=zz[offset+i];
+  const mean = sum/count;
+  let guess=0;
+  while((1<<(guess+1)) < (mean+1) && guess<28) guess++;
+  let bestK=guess, bestBits=Infinity;
+  const lo=Math.max(0,guess-1), hi=Math.min(28,guess+1);
+  for(let k=lo;k<=hi;k++){
+    let bits = count*(k+1);
+    for(let i=0;i<count;i++) bits += (zz[offset+i]>>>k);
+    if(bits<bestBits){ bestBits=bits; bestK=k; }
+  }
+  return {k:bestK, bits:bestBits};
+}
+
+const MAX_PARTITION_ORDER = 4;
+
+function planPartitionedRice(zz, blockSize, predictorOrder, allowPartition){
+  const maxP = allowPartition ? MAX_PARTITION_ORDER : 0;
+  let best = null;
+  for(let p=0; p<=maxP; p++){
+    const parts = 1<<p;
+    if(blockSize % parts !== 0) continue;
+    const partSize = blockSize/parts;
+    if(partSize<=predictorOrder) break;
+    const params = new Array(parts);
+    let total = 4 + parts*4;
+    let idx=0;
+    for(let part=0; part<parts; part++){
+      const cnt = part===0 ? (partSize-predictorOrder) : partSize;
+      const r = bestRiceKRange(zz, idx, cnt);
+      params[part]=r.k;
+      total+=r.bits;
+      idx+=cnt;
+    }
+    if(!best || total<best.bits){ best={order:p, params, bits:total}; }
+  }
+  return best;
+}
+
+function zigzag(residual, n){
+  const zz = new Uint32Array(n);
+  for(let i=0;i<n;i++){ const v=residual[i]; zz[i] = v>=0 ? (v*2) : (-v*2-1); }
+  return zz;
+}
+
+function chooseFixedPredictor(samples,n){
+  const maxOrder = Math.min(4, n-1<0?0:n-1);
+  let cur = samples;
+  const diffs=[cur];
+  for(let ord=1; ord<=maxOrder; ord++){
+    const prev=diffs[ord-1];
+    const d = new Int32Array(n-ord);
+    for(let i=0;i<n-ord;i++) d[i]=prev[i+1]-prev[i];
+    diffs.push(d);
+  }
+  let bestOrder=0, bestSum=Infinity;
+  for(let ord=0; ord<=maxOrder; ord++){
+    const d=diffs[ord];
+    let s=0;
+    for(let i=0;i<d.length;i++){ const v=d[i]; s += v<0?-v:v; }
+    if(s<bestSum){ bestSum=s; bestOrder=ord; }
+  }
+  return { order: bestOrder, residual: diffs[bestOrder] };
+}
+
+const LPC_MAX_ORDER = 8;
+const LPC_PRECISION = 14;
+
+function autocorrelate(samples, n, maxLag){
+  const windowed = new Float64Array(n);
+  const half = (n-1)/2 || 1;
+  for(let i=0;i<n;i++){ const t=(i-half)/half; windowed[i]=samples[i]*(1-t*t); }
+  const ac = new Float64Array(maxLag+1);
+  for(let lag=0; lag<=maxLag; lag++){
+    let sum=0;
+    for(let i=lag;i<n;i++) sum += windowed[i]*windowed[i-lag];
+    ac[lag]=sum;
+  }
+  return ac;
+}
+
+function levinsonDurbin(ac, maxOrder){
+  const results=[];
+  if(ac[0]<=0) return results;
+  let err=ac[0];
+  let lpc=new Float64Array(maxOrder);
+  for(let i=0;i<maxOrder;i++){
+    let acc=ac[i+1];
+    for(let j=0;j<i;j++) acc -= lpc[j]*ac[i-j];
+    const k = err>0 ? acc/err : 0;
+    const newLpc=lpc.slice();
+    newLpc[i]=k;
+    for(let j=0;j<i;j++) newLpc[j]=lpc[j]-k*lpc[i-1-j];
+    lpc=newLpc;
+    err *= (1-k*k);
+    if(err<1e-9) err=1e-9;
+    results.push({order:i+1, coeffs:lpc.slice(0,i+1), error:err});
+  }
+  return results;
+}
+
+function estimateBitsPerSample(error,n){
+  if(error<=0 || n<=0) return 0;
+  const v = 0.5*Math.log2(error/n);
+  return v>0?v:0;
+}
+
+function quantizeLPC(coeffs, precision){
+  let cmax=0;
+  for(const c of coeffs) cmax=Math.max(cmax, Math.abs(c));
+  if(cmax<=0) return null;
+  let shift = precision - 1 - Math.floor(Math.log2(cmax)) - 1;
+  if(shift>15) shift=15;
+  if(shift<0) shift=0;
+  const qmax=(1<<(precision-1))-1, qmin=-(1<<(precision-1));
+  const qlp=new Int32Array(coeffs.length);
+  let carry=0;
+  const scale=Math.pow(2,shift);
+  for(let i=0;i<coeffs.length;i++){
+    const val = coeffs[i]*scale + carry;
+    let q = Math.round(val);
+    if(q>qmax) q=qmax;
+    if(q<qmin) q=qmin;
+    carry = val-q;
+    qlp[i]=q;
+  }
+  return {qlp, shift};
+}
+
+function lpcResidual(samples, n, qlp, shift, order){
+  const residual = new Int32Array(n-order);
+  const scale = Math.pow(2,shift);
+  for(let i=order;i<n;i++){
+    let pred=0;
+    for(let j=0;j<order;j++) pred += qlp[j]*samples[i-1-j];
+    pred = Math.floor(pred/scale);
+    residual[i-order] = samples[i]-pred;
+  }
+  return residual;
+}
+
+function planSubframe(samples, blockSize, bitsPerSample, allowPartition){
+  let isConst=true;
+  for(let i=1;i<blockSize;i++){ if(samples[i]!==samples[0]){ isConst=false; break; } }
+  if(isConst) return {type:'constant', value:samples[0], totalBits: 8+bitsPerSample};
+
+  const fixed = chooseFixedPredictor(samples, blockSize);
+  const fixedZZ = zigzag(fixed.residual, blockSize-fixed.order);
+  const fixedRice = planPartitionedRice(fixedZZ, blockSize, fixed.order, allowPartition);
+  let best = {
+    type:'fixed', order:fixed.order, residual:fixed.residual, rice:fixedRice,
+    totalBits: 8 + fixed.order*bitsPerSample + fixedRice.bits
+  };
+
+  const maxOrder = Math.min(LPC_MAX_ORDER, blockSize>>1);
+  if(maxOrder>=1){
+    const ac = autocorrelate(samples, blockSize, maxOrder);
+    const ld = levinsonDurbin(ac, maxOrder);
+    if(ld.length>0){
+      let bestLd=null, bestEst=Infinity;
+      for(const r of ld){
+        const bps = estimateBitsPerSample(r.error, blockSize);
+        const overhead = r.order*(bitsPerSample+LPC_PRECISION);
+        const total = bps*(blockSize-r.order)+overhead;
+        if(total<bestEst){ bestEst=total; bestLd=r; }
+      }
+      if(bestLd){
+        const q = quantizeLPC(bestLd.coeffs, LPC_PRECISION);
+        if(q){
+          const residual = lpcResidual(samples, blockSize, q.qlp, q.shift, bestLd.order);
+          const zz = zigzag(residual, blockSize-bestLd.order);
+          const rice = planPartitionedRice(zz, blockSize, bestLd.order, allowPartition);
+          const headerBits = 4+5 + bestLd.order*LPC_PRECISION;
+          const totalBits = 8 + bestLd.order*bitsPerSample + headerBits + rice.bits;
+          if(totalBits<best.totalBits){
+            best = { type:'lpc', order:bestLd.order, qlp:q.qlp, shift:q.shift, residual, rice, totalBits };
+          }
+        }
+      }
+    }
+  }
+  return best;
+}
+
+function writeResidual(bw, residual, n, order, rice){
+  const zz = zigzag(residual, n-order);
+  bw.writeBits(0,2);
+  bw.writeBits(rice.order,4);
+  const parts = 1<<rice.order;
+  const partSize = n/parts;
+  let idx=0;
+  for(let part=0; part<parts; part++){
+    const cnt = part===0 ? (partSize-order) : partSize;
+    const k = rice.params[part];
+    bw.writeBits(k,4);
+    for(let i=0;i<cnt;i++){
+      const u=zz[idx+i];
+      const q=u>>>k;
+      bw.writeUnary(q);
+      if(k>0) bw.writeBits(u & ((1<<k)-1), k);
+    }
+    idx+=cnt;
+  }
+}
+
+function writeSubframe(bw, samples, blockSize, bitsPerSample, plan){
+  if(plan.type==='constant'){
+    bw.writeBits(0,1); bw.writeBits(0,6); bw.writeBits(0,1);
+    bw.writeBits(plan.value & ((1<<bitsPerSample)-1), bitsPerSample);
+    return;
+  }
+  if(plan.type==='fixed'){
+    bw.writeBits(0,1); bw.writeBits(8|plan.order,6); bw.writeBits(0,1);
+    for(let i=0;i<plan.order;i++) bw.writeBits(samples[i]&((1<<bitsPerSample)-1), bitsPerSample);
+    writeResidual(bw, plan.residual, blockSize, plan.order, plan.rice);
+    return;
+  }
+  if(plan.type==='lpc'){
+    bw.writeBits(0,1); bw.writeBits(32|(plan.order-1),6); bw.writeBits(0,1);
+    for(let i=0;i<plan.order;i++) bw.writeBits(samples[i]&((1<<bitsPerSample)-1), bitsPerSample);
+    bw.writeBits(LPC_PRECISION-1,4);
+    bw.writeBits(plan.shift & 0x1F,5);
+    const cmask=(1<<LPC_PRECISION)-1;
+    for(let i=0;i<plan.order;i++) bw.writeBits(plan.qlp[i]&cmask, LPC_PRECISION);
+    writeResidual(bw, plan.residual, blockSize, plan.order, plan.rice);
+    return;
+  }
+}
+
+const FRAME_BLOCKSIZE = 4096;
+
+async function encodeFLAC(audioBuffer, progressCb){
+  const numCh = Math.min(audioBuffer.numberOfChannels, 8);
+  const sampleRate = audioBuffer.sampleRate;
+  const totalSamples = audioBuffer.length;
+  const bitsPerSample = 16;
+
+  const chData = [];
+  for(let c=0;c<numCh;c++){
+    const f = audioBuffer.getChannelData(c);
+    const arr = new Int32Array(totalSamples);
+    for(let i=0;i<totalSamples;i++){
+      let v = Math.round(f[i]*32767);
+      if(v>32767) v=32767; else if(v<-32768) v=-32768;
+      arr[i]=v;
+    }
+    chData.push(arr);
+  }
+
+  const numFrames = Math.max(1, Math.ceil(totalSamples/FRAME_BLOCKSIZE));
+  let minBS = FRAME_BLOCKSIZE, maxBS = FRAME_BLOCKSIZE;
+  if(totalSamples < FRAME_BLOCKSIZE){ minBS=totalSamples; maxBS=totalSamples; }
+  else {
+    const rem = totalSamples % FRAME_BLOCKSIZE;
+    if(rem>0) minBS = Math.min(FRAME_BLOCKSIZE, rem);
+  }
+
+  const bw = new BitWriter();
+  bw.writeBits(0x66,8); bw.writeBits(0x4C,8); bw.writeBits(0x61,8); bw.writeBits(0x43,8);
+  bw.writeBits(1,1); bw.writeBits(0,7);
+  bw.writeBits(34,24);
+  bw.writeBits(minBS,16);
+  bw.writeBits(maxBS,16);
+  bw.writeBits(0,24);
+  bw.writeBits(0,24);
+  bw.writeBits(sampleRate,20);
+  bw.writeBits(numCh-1,3);
+  bw.writeBits(bitsPerSample-1,5);
+  bw.writeBits(0,4);
+  bw.writeBits(totalSamples>>>0,32);
+  for(let i=0;i<16;i++) bw.writeBits(0,8);
+
+  let offset=0;
+  for(let f=0; f<numFrames; f++){
+    const blockSize = Math.min(FRAME_BLOCKSIZE, totalSamples-offset) || FRAME_BLOCKSIZE;
+    const allowPartition = (blockSize===FRAME_BLOCKSIZE);
+
+    // --- チャンネル割当とサブフレームのプランを先に決定(ヘッダーに書き込む値が必要なため) ---
+    let channelAssignCode, subframeSpecs;
+    if(numCh===2){
+      const L = chData[0].subarray(offset, offset+blockSize);
+      const R = chData[1].subarray(offset, offset+blockSize);
+      const side = new Int32Array(blockSize);
+      const mid = new Int32Array(blockSize);
+      for(let i=0;i<blockSize;i++){ side[i]=L[i]-R[i]; mid[i]=(L[i]+R[i])>>1; }
+      const planL = planSubframe(L, blockSize, bitsPerSample, allowPartition);
+      const planR = planSubframe(R, blockSize, bitsPerSample, allowPartition);
+      const planSide = planSubframe(side, blockSize, bitsPerSample+1, allowPartition);
+      const planMid = planSubframe(mid, blockSize, bitsPerSample, allowPartition);
+      const candidates = [
+        { code:1,  bits: planL.totalBits+planR.totalBits,    specs:[{samples:L,bps:bitsPerSample,plan:planL},{samples:R,bps:bitsPerSample,plan:planR}] },
+        { code:8,  bits: planL.totalBits+planSide.totalBits, specs:[{samples:L,bps:bitsPerSample,plan:planL},{samples:side,bps:bitsPerSample+1,plan:planSide}] },
+        { code:9,  bits: planR.totalBits+planSide.totalBits, specs:[{samples:side,bps:bitsPerSample+1,plan:planSide},{samples:R,bps:bitsPerSample,plan:planR}] },
+        { code:10, bits: planMid.totalBits+planSide.totalBits, specs:[{samples:mid,bps:bitsPerSample,plan:planMid},{samples:side,bps:bitsPerSample+1,plan:planSide}] },
+      ];
+      let bestC = candidates[0];
+      for(const c of candidates){ if(c.bits<bestC.bits) bestC=c; }
+      channelAssignCode = bestC.code;
+      subframeSpecs = bestC.specs;
+    } else {
+      channelAssignCode = numCh-1;
+      subframeSpecs = [];
+      for(let c=0;c<numCh;c++){
+        const samples = chData[c].subarray(offset, offset+blockSize);
+        const plan = planSubframe(samples, blockSize, bitsPerSample, allowPartition);
+        subframeSpecs.push({samples, bps:bitsPerSample, plan});
+      }
+    }
+
+    const frameStartByte = bw.byteLen();
+    bw.writeBits(0x3FFE,14);
+    bw.writeBits(0,1);
+    bw.writeBits(0,1);
+    const bsCode = allowPartition ? 12 : 7;
+    bw.writeBits(bsCode,4);
+    bw.writeBits(0,4);
+    bw.writeBits(channelAssignCode,4);
+    bw.writeBits(4,3);
+    bw.writeBits(0,1);
+    const numBytes = utf8LikeNumber(f);
+    for(const b of numBytes) bw.writeBits(b,8);
+    if(bsCode===7){ bw.writeBits(blockSize-1,16); }
+    const headerEndByte = bw.byteLen();
+    bw.writeBits(0,8);
+    const crc8Val = crc8(bw.bytes, frameStartByte, headerEndByte);
+    bw.bytes[headerEndByte] = crc8Val;
+
+    for(const spec of subframeSpecs){
+      writeSubframe(bw, spec.samples, blockSize, spec.bps, spec.plan);
+    }
+
+    bw.align();
+    const frameEndByte = bw.byteLen();
+    const crc16Val = crc16(bw.bytes, frameStartByte, frameEndByte);
+    bw.writeBits((crc16Val>>>8)&0xFF,8);
+    bw.writeBits(crc16Val&0xFF,8);
+
+    offset += blockSize;
+    if(f % 20 === 0){
+      progressCb && progressCb(offset/totalSamples);
+      await new Promise(r=>setTimeout(r,0));
+    }
+  }
+  progressCb && progressCb(1);
+  bw.align();
+  return new Uint8Array(bw.bytes);
+}
+
+/* ============================================================
+   UI ロジック
+   ============================================================ */
+(function(){
+"use strict";
+
+const fileInput = document.getElementById('fileInput');
+const pickFileBtn = document.getElementById('pickFileBtn');
+const urlInput = document.getElementById('urlInput');
+const cardList = document.getElementById('cardList');
+const emptyState = document.getElementById('emptyState');
+const modalRoot = document.getElementById('modalRoot');
+const recDot = document.getElementById('recDot');
+const headProgressFill = document.getElementById('headProgressFill');
+const headProgressLabel = document.getElementById('headProgressLabel');
+const saveBanner = document.getElementById('saveBanner');
+const saveBannerClose = document.getElementById('saveBannerClose');
+const whyFlacLink = document.getElementById('whyFlacLink');
+const privacyLink = document.getElementById('privacyLink');
+
+let seq = 0;
+const items = new Map();
+let headerOwnerId = null; // ヘッダー進捗バーは「直近に追加されたファイル」のみが更新できるようにする(複数同時処理時の競合防止)
+
+// --- iPhone保存先案内バナー(初回のみ表示、閉じたら記憶) ---
+try{
+  if(localStorage.getItem('sou_save_banner_dismissed')==='1'){ saveBanner.style.display='none'; }
+}catch(e){}
+saveBannerClose.addEventListener('click', ()=>{
+  saveBanner.style.display='none';
+  try{ localStorage.setItem('sou_save_banner_dismissed','1'); }catch(e){}
+});
+
+function fmtBytes(n){
+  if(n==null) return '--';
+  if(n<1024) return n+' B';
+  if(n<1024*1024) return (n/1024).toFixed(1)+' KB';
+  return (n/1024/1024).toFixed(2)+' MB';
+}
+function fmtTime(sec){
+  if(sec==null || !isFinite(sec)) return '--:--';
+  const m=Math.floor(sec/60), s=Math.floor(sec%60);
+  return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+function extOf(name){
+  const m=/\.([a-zA-Z0-9]+)$/.exec(name||'');
+  return m? m[1].toUpperCase() : '不明';
+}
+function setHeaderProgress(pct){
+  const clamped = Math.max(0, Math.min(100, pct));
+  headProgressFill.style.width = clamped+'%';
+  headProgressLabel.textContent = Math.round(clamped)+'%';
+  recDot.style.background = (pct>0 && pct<100) ? 'var(--signal)' : 'var(--muted)';
+}
+function refreshEmptyState(){ emptyState.style.display = items.size===0 ? 'block' : 'none'; }
+
+function render(id){
+  const st = items.get(id);
+  if(!st) return;
+  let el = document.getElementById('card-'+id);
+  if(!el){ el=document.createElement('div'); el.className='card'; el.id='card-'+id; cardList.prepend(el); }
+  el.className = 'card' + (st.phase==='ok'?' status-ok':'') + (st.phase==='error'?' status-bad':'');
+
+  let badge='', badgeCls='checking';
+  const isHeaderOwner = (id===headerOwnerId);
+  if(st.phase==='checking'){ badge='解析中'; badgeCls='checking'; if(isHeaderOwner) setHeaderProgress(15); }
+  else if(st.phase==='encoding'){ badge='変換中 '+Math.round(st.progress*100)+'%'; badgeCls='encoding'; if(isHeaderOwner) setHeaderProgress(st.progress*100); }
+  else if(st.phase==='ok'){ badge='対応可能'; badgeCls='ok'; if(isHeaderOwner) setHeaderProgress(100); }
+  else if(st.phase==='error'){ badge='非対応'; badgeCls='bad'; if(isHeaderOwner) setHeaderProgress(0); }
+  else if(st.phase==='removed'){ badge='削除済み'; badgeCls='bad'; }
+
+  let metaHtml='';
+  if(st.meta){
+    metaHtml = `
+      <div class="meta">
+        <div>形式 <b>${st.meta.ext}</b></div>
+        <div>長さ <b>${fmtTime(st.meta.duration)}</b></div>
+        <div>Hz/ch <b>${st.meta.sampleRate}Hz / ${st.meta.channels}ch</b></div>
+        <div>元サイズ <b>${fmtBytes(st.meta.origSize)}</b></div>
+        <div>変換後 <b>${st.flacBytes? fmtBytes(st.flacBytes.length) : (st.phase==='encoding'?'計算中…':'--')}</b></div>
+        <div>削減率 <b>${st.flacBytes && st.meta.origSize? Math.round(100-(st.flacBytes.length/st.meta.origSize*100))+'%':'--'}</b></div>
+      </div>`;
+  }
+
+  let progressHtml='';
+  if(st.phase==='checking' || st.phase==='encoding'){
+    const pct = st.phase==='checking'? 15 : Math.round(st.progress*100);
+    progressHtml = `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>`;
+  }
+
+  let errHtml='';
+  if(st.phase==='error'){ errHtml = `<div class="err-msg">${st.errorMsg}</div>`; }
+
+  let warnHtml='';
+  if(st.warningMsg && st.phase!=='error'){ warnHtml = `<div class="warn-msg">⚠️ ${st.warningMsg}</div>`; }
+
+  let actionsHtml='';
+  if(st.phase==='ok'){
+    actionsHtml = `<div class="card-actions">
+      <button class="btn primary small" data-act="download" data-id="${id}">⬇ FLACをダウンロード</button>
+    </div>`;
+  } else if(st.phase==='removed'){
+    actionsHtml = `<div class="removed-note">このサイト内のデータは削除されました（保存済みのファイルはそのまま残っています）。</div>`;
+  }
+
+  let timerHtml='';
+  if(st.downloaded && st.phase==='ok'){
+    const pct = Math.max(0, Math.min(100, (st.remainSec/30)*100));
+    timerHtml = `<div class="del-timer">
+        <span>サイト内データの自動削除まで ${st.remainSec}秒</span>
+        <div class="bar"><i style="width:${pct}%"></i></div>
+        <button class="btn small danger-outline" data-act="delete-now" data-id="${id}" style="flex:none;">今すぐ削除</button>
+      </div>
+      <div class="saveinfo">📱 保存先目安：ファイル ＞ このiPhone内 ＞ ダウンロード<br>再生できない場合は「ファイル」アプリから直接タップしてお試しください。</div>`;
+  }
+
+  el.innerHTML = `
+    <div class="card-top">
+      <div class="fname">${st.name}</div>
+      <div class="badge ${badgeCls}">${badge}</div>
+    </div>
+    ${metaHtml}
+    ${progressHtml}
+    ${errHtml}
+    ${warnHtml}
+    ${actionsHtml}
+    ${timerHtml}
+  `;
+  refreshEmptyState();
+}
+
+function showConfirmModal(id){
+  const st = items.get(id);
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="modalBackdrop">
+      <div class="modal">
+        <h3>ダウンロードした音声ファイルを削除しますか？</h3>
+        <p>このサイト内で作成した「${st.name}」のFLACデータに限り、30秒後に自動削除されます（すでにお使いの端末に保存済みのファイル本体は削除されません）。今すぐ削除することもできます。</p>
+        <div class="modal-actions">
+          <button class="btn ghost" id="modalCancel">キャンセル</button>
+          <button class="btn primary" id="modalOk">OK（今すぐ削除）</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('modalOk').onclick = ()=>{ closeModal(); deleteItem(id); };
+  document.getElementById('modalCancel').onclick = ()=>{ closeModal(); };
+}
+function closeModal(){ modalRoot.innerHTML=''; }
+
+function deleteItem(id){
+  const st = items.get(id);
+  if(!st || st.phase==='removed') return;
+  if(st.flacUrl) URL.revokeObjectURL(st.flacUrl);
+  if(st.timerHandle) clearInterval(st.timerHandle);
+  st.phase='removed';
+  st.flacBytes=null;
+  render(id);
+}
+
+function startAutoDeleteTimer(id){
+  const st = items.get(id);
+  st.downloaded = true;
+  st.remainSec = 30;
+  render(id);
+  st.timerHandle = setInterval(()=>{
+    st.remainSec -= 1;
+    if(st.remainSec<=0){ clearInterval(st.timerHandle); deleteItem(id); return; }
+    render(id);
+  },1000);
+}
+
+function triggerDownload(id){
+  const st = items.get(id);
+  if(!st || !st.flacBytes) return;
+  const blob = new Blob([st.flacBytes], {type:'audio/flac'});
+  const url = URL.createObjectURL(blob);
+  st.flacUrl = url;
+  const a = document.createElement('a');
+  const base = st.name.replace(/\.[^.]+$/,'');
+  a.href = url;
+  a.download = base + '.flac';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  showConfirmModal(id);
+  startAutoDeleteTimer(id);
+}
+
+cardList.addEventListener('click',(e)=>{
+  const btn = e.target.closest('button[data-act]');
+  if(!btn) return;
+  const id = btn.dataset.id;
+  if(btn.dataset.act==='download') triggerDownload(id);
+  if(btn.dataset.act==='delete-now') deleteItem(id);
+});
+
+async function processArrayBuffer(id, arrayBuffer, origSize){
+  const st = items.get(id);
+  try{
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    let audioBuffer;
+    try{ audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0)); }
+    catch(decodeErr){ throw new Error('このブラウザではこの音声形式を解析できませんでした（非対応の形式か、ファイルが壊れている可能性があります）。'); }
+    st.meta = { ext: extOf(st.name), duration: audioBuffer.duration, sampleRate: audioBuffer.sampleRate, channels: audioBuffer.numberOfChannels, origSize: origSize };
+    if(audioBuffer.duration>10*60){
+      st.warningMsg = `長さ${fmtTime(audioBuffer.duration)}の音声です。変換に時間がかかる場合があります。`;
+    }
+    st.phase='encoding'; st.progress=0; render(id);
+    const flacBytes = await encodeFLAC(audioBuffer, (p)=>{ st.progress=p; render(id); });
+    st.flacBytes = flacBytes;
+    st.phase='ok';
+    render(id);
+    try{ ctx.close(); }catch(e){}
+  } catch(err){
+    st.phase='error';
+    st.errorMsg = err.message || String(err);
+    render(id);
+  }
+}
+
+function addFileItem(name, origSize){
+  const id = 'f'+(++seq);
+  items.set(id,{ id, name, phase:'checking' });
+  headerOwnerId = id;
+  setHeaderProgress(0);
+  render(id);
+  return id;
+}
+
+pickFileBtn.addEventListener('click', ()=> fileInput.click());
+fileInput.addEventListener('change', async ()=>{
+  const files = Array.from(fileInput.files||[]);
+  fileInput.value='';
+  for(const file of files){
+    const id = addFileItem(file.name, file.size);
+    file.arrayBuffer().then(buf=>processArrayBuffer(id, buf, file.size));
+  }
+});
+
+// URLは「取込む」ボタンを廃止し、貼り付け/入力確定のタイミングで自動的にチェックを開始する
+function startUrlImport(){
+  const url = urlInput.value.trim();
+  if(!url) return;
+  let name;
+  try{ name = decodeURIComponent(new URL(url).pathname.split('/').pop()) || 'downloaded-audio'; }
+  catch(e){ name = 'downloaded-audio'; }
+  const id = addFileItem(name, null);
+  urlInput.value='';
+  importUrl(id, url);
+}
+async function importUrl(id, url){
+  try{
+    const res = await fetch(url, {mode:'cors'});
+    if(!res.ok) throw new Error('サーバーがステータス '+res.status+' を返しました。');
+    const buf = await res.arrayBuffer();
+    processArrayBuffer(id, buf, buf.byteLength);
+  } catch(err){
+    const st = items.get(id);
+    st.phase='error';
+    st.errorMsg = 'URLから取得できませんでした（'+(err.message||err)+'）。相手サーバーがCORSを許可していない可能性があります。お手数ですが「ファイルを選ぶ」からの取込みをお試しください。';
+    render(id);
+  }
+}
+
+urlInput.addEventListener('paste', ()=>{ setTimeout(startUrlImport, 0); });
+urlInput.addEventListener('change', startUrlImport);
+urlInput.addEventListener('keydown', (e)=>{
+  if(e.key==='Enter'){ e.preventDefault(); startUrlImport(); }
+});
+
+// --- フッター: なぜFLACか / プライバシーポリシー ---
+function showInfoModal(title, bodyHtml){
+  modalRoot.innerHTML = `
+    <div class="modal-backdrop" id="infoBackdrop">
+      <div class="modal">
+        <h3>${title}</h3>
+        ${bodyHtml}
+        <div class="modal-close-row">
+          <button class="btn ghost small" id="infoClose">閉じる</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('infoClose').onclick = closeModal;
+  document.getElementById('infoBackdrop').addEventListener('click',(e)=>{ if(e.target.id==='infoBackdrop') closeModal(); });
+}
+
+whyFlacLink.addEventListener('click', ()=>{
+  showInfoModal('なぜFLACなのか？', `
+    <p>FLAC（Free Lossless Audio Codec）は、音源データを一切劣化させずに圧縮できる可逆圧縮方式の音声フォーマットです。</p>
+    <ul>
+      <li><b>音質が劣化しない</b>：MP3などの非可逆圧縮と違い、解凍すると元のデータと完全に同一の波形に戻ります。</li>
+      <li><b>WAVより軽い</b>：無圧縮のWAVと比べて、同じ音質のままファイルサイズをおよそ50〜70%程度まで抑えられます。</li>
+      <li><b>オープンでロイヤリティフリー</b>：規格がオープンに公開されており、ライセンス料なしで誰でも利用できます。</li>
+      <li><b>幅広い対応</b>：多くの音楽プレーヤー・DAW・ストリーミングサービスが再生に対応しています。</li>
+      <li><b>アーカイブ向き</b>：レコーディング素材やハイレゾ音源の保存・配布など、音質を落とせない場面に適しています。</li>
+    </ul>
+    <p>「とりあえず可逆圧縮で残しておきたい」という場面で、まず候補になるフォーマットです。</p>
+  `);
+});
+
+privacyLink.addEventListener('click', ()=>{
+  showInfoModal('プライバシーポリシー', `
+    <p>S.O.U. Audio Lab（♬ → FLAC）における音声データの取り扱いについて説明します。</p>
+    <ul>
+      <li><b>変換処理はすべて端末内で完結</b>：音声のFLAC変換処理は、この端末のブラウザ内でのみ行われます。ファイル選択で取り込んだ音声データが外部サーバーへ送信されることはありません。</li>
+      <li><b>URL取込み時の通信</b>：URLから音声を取り込む場合のみ、指定されたURL先に対して直接データの取得（通信）が発生します。取得先サーバー側のログ等は当サービスの管理範囲外です。</li>
+      <li><b>ファイルの自動削除</b>：変換後のファイルは、ダウンロード操作の後、ユーザーの確認操作、または30秒経過のいずれかにより自動的にブラウザ上のメモリから削除されます。</li>
+      <li><b>Cookie・トラッキング不使用</b>：アクセス解析タグや広告トラッキング、Cookieによる利用者識別は行っていません。</li>
+      <li><b>保存先について</b>：ダウンロード後にファイルがどこに保存されるかは、お使いのブラウザ・OSの仕様に従います（本サービスが保存先を指定・制御することはありません）。</li>
+      <li><b>著作権について</b>：変換する音声の著作権は利用者ご自身の責任でご確認ください。権利者の許可を得ていない他人の著作物（市販の音楽・配信音源など）を無断で複製・変換する行為はご遠慮ください。本サービスは音声データの中身を確認・保存しないため、著作権の管理は行っていません。</li>
+    </ul>
+  `);
+});
+
+refreshEmptyState();
+})();
+</script>
+</body>
+</html>
